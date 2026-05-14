@@ -1,14 +1,16 @@
-import { Component, OnInit, HostListener, ElementRef } from '@angular/core';
+import { Component, OnInit, HostListener } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { Auth } from './components/auth/auth';
+import { ModalComponent } from './components/shared/modal/modal.component';
 import { AuthService } from './services/auth';
 import { ServerStatusService } from './services/server-status.service';
+import { ModalService } from './services/modal.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule, Auth],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule, Auth, ModalComponent],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
@@ -25,8 +27,8 @@ export class App implements OnInit {
   constructor(
     private authService: AuthService, 
     private router: Router, 
-    private eRef: ElementRef,
-    private serverStatus: ServerStatusService
+    private serverStatus: ServerStatusService,
+    private modalService: ModalService
   ) {}
 
   @HostListener('document:click')
@@ -85,8 +87,19 @@ export class App implements OnInit {
   }
   
   logout() {
-    this.authService.logout();
-    this.isProfileOpen = false;
-    this.router.navigate(['/']);
+    this.modalService.confirm(
+      'Logout',
+      'Are you sure you want to logout?',
+      () => {
+        this.authService.logout();
+        this.isProfileOpen = false;
+        this.isAuthModalOpen = false;
+        this.router.navigate(['/login']).then(() => {
+          // Reload to fully reset app state
+          window.location.href = '/';
+        });
+      }
+    );
   }
 }
+

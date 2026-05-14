@@ -28,7 +28,7 @@ export interface ScheduleRequest {
   providedIn: 'root'
 })
 export class AdminDataService {
-  private apiUrl = 'http://localhost:8080/api/admin';
+  private apiUrl = 'http://localhost:8081/api/admin';
 
   constructor(private http: HttpClient) {}
 

@@ -51,6 +51,8 @@
                         <div class="col-span-12 md:col-span-4">
                             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">DOB*</label>
                             <input type="date" required 
+                                [min]="dobMin"
+                                [max]="dobMax"
                                 [ngClass]="{'border-red-500 bg-red-50': showErrors && (!p.dob || !isDobValid(p.dob))}"
                                 class="w-full border border-slate-300 rounded-md p-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none" [(ngModel)]="p.dob" (change)="calculateAge(i)">
                         </div>
@@ -68,6 +70,7 @@
                         <div class="col-span-12 md:col-span-6">
                             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">ID Number*</label>
                             <input type="text" placeholder="Enter ID Details" required 
+                                (input)="formatIdNumber(i, p.idType, $event)"
                                 [ngClass]="{'border-red-500 bg-red-50': showErrors && (!p.idNumber || !isValidId(p.idType, p.idNumber))}"
                                 class="w-full border border-slate-300 rounded-md p-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none uppercase" [(ngModel)]="p.idNumber">
                         </div>

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { BookingStateService } from '../../../services/booking-state.service';
 import { BookingService } from '../../../services/booking';
+import { ModalService } from '../../../services/modal.service';
 
 @Component({
   selector: 'app-payment',
@@ -27,7 +28,8 @@ export class Payment implements OnInit {
   constructor(
     public bookingState: BookingStateService,
     private bookingService: BookingService,
-    private router: Router
+    private router: Router,
+    private modalService: ModalService
   ) {}
 
   ngOnInit() {
@@ -101,11 +103,30 @@ export class Payment implements OnInit {
     return /^\d{3,4}$/.test(this.cvv);
   }
 
+  isValidNameOnCard(): boolean {
+    return /^[A-Za-z\s]+$/.test(this.nameOnCard?.trim() || '');
+  }
+
   processPayment() {
     this.showErrors = true;
     
-    if (!this.isValidCard() || !this.isValidExpiry() || !this.isValidCvv() || !this.nameOnCard) {
-      this.paymentError = 'Please fix the highlighted payment details.';
+    if (!this.isValidCard()) {
+      this.modalService.error('Invalid card number', 'Card number must be 16 digits and meet standard validation rules.');
+      return;
+    }
+
+    if (!this.isValidExpiry()) {
+      this.modalService.error('Invalid expiry date', 'Expiry date must be a future month in MM/YY format and not more than 10 years ahead.');
+      return;
+    }
+
+    if (!this.isValidCvv()) {
+      this.modalService.error('Invalid CVV', 'CVV must be 3 or 4 numeric digits.');
+      return;
+    }
+
+    if (!this.nameOnCard || !this.isValidNameOnCard()) {
+      this.modalService.error('Invalid cardholder name', 'Please enter the cardholder name using letters and spaces only.');
       return;
     }
 
@@ -114,13 +135,13 @@ export class Payment implements OnInit {
     
     const alreadyBooked = this.bookingState.selectedSeatsList.some(s => previouslyBooked.includes(s));
     if (alreadyBooked) {
-        this.paymentError = "One or more of your selected seats have just been booked by someone else. Please go back and select different seats.";
+        this.modalService.error('Seat unavailable', 'One or more of your selected seats have just been booked by someone else. Please go back and choose different seats.');
         return;
     }
 
-    // Show the confirmation modal instead of processing immediately
-    this.paymentError = '';
-    this.showConfirmModal = true;
+    this.modalService.success('Payment details accepted', 'Your payment information looks good. Tap OK to confirm booking.', () => {
+      this.showConfirmModal = true;
+    });
   }
 
   confirmPayment() {

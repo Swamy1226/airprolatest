@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { BookingStateService } from '../../../services/booking-state.service';
+import { ModalService } from '../../../services/modal.service';
 
 @Component({
   selector: 'app-passengers',
@@ -23,10 +24,13 @@ export class Passengers implements OnInit {
   totalFare = 0;
   showErrors = false;
   errorMessage = '';
+  dobMin = '';
+  dobMax = '';
 
   constructor(
     public bookingState: BookingStateService,
-    private router: Router
+    private router: Router,
+    private modalService: ModalService
   ) { }
 
   ngOnInit() {
@@ -53,20 +57,53 @@ export class Passengers implements OnInit {
       isPrimary: index === 0
     }));
 
+    const today = new Date();
+    this.dobMax = this.formatDateForInput(today);
+    const oldestAllowed = new Date(today);
+    oldestAllowed.setFullYear(oldestAllowed.getFullYear() - this.maxAllowedAge);
+    this.dobMin = this.formatDateForInput(oldestAllowed);
+
     this.totalFare = this.bookingState.getTotalFare();
+  }
+
+  private maxAllowedAge = 110;
+
+  private formatDateForInput(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   calculateAge(index: number) {
     const dob = this.passengers[index].dob;
-    if (!dob) return;
+    if (!dob) {
+      this.passengers[index].age = '';
+      return;
+    }
 
+    const age = this.getAgeFromDob(dob);
+    this.passengers[index].age = age !== null ? `${age} Yrs` : 'Invalid';
+  }
+
+  private getAgeFromDob(dob: string): number | null {
     const birthDate = new Date(dob);
     const today = new Date();
+
+    if (isNaN(birthDate.getTime()) || birthDate > today) {
+      return null;
+    }
+
     let age = today.getFullYear() - birthDate.getFullYear();
     if (today.getMonth() < birthDate.getMonth() || (today.getMonth() === birthDate.getMonth() && today.getDate() < birthDate.getDate())) {
       age--;
     }
-    this.passengers[index].age = age >= 0 ? `${age} Yrs` : "Invalid";
+
+    if (age < 0 || age > this.maxAllowedAge) {
+      return null;
+    }
+
+    return age;
   }
 
   isValidMobile(): boolean {
@@ -78,22 +115,58 @@ export class Passengers implements OnInit {
   }
 
   isDobValid(dob: string): boolean {
-    if (!dob) return false;
-    return new Date(dob) <= new Date();
+    return this.getAgeFromDob(dob) !== null;
   }
 
   isValidName(name: string): boolean {
     return /^[A-Za-z\s]+$/.test(name);
   }
 
+  formatIdNumber(index: number, idType: string, event: any) {
+    let value = event.target.value || '';
+    if (idType === 'Aadhaar Card') {
+      value = value.replace(/\D/g, '').substring(0, 12);
+    } else if (idType === 'Passport') {
+      value = value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().substring(0, 15);
+    }
+    this.passengers[index].idNumber = value;
+  }
+
   isValidId(idType: string, idNumber: string): boolean {
     if (!idNumber) return false;
+    const normalized = idNumber.replace(/\s/g, '');
     if (idType === 'Aadhaar Card') {
-      return /^\d{12}$/.test(idNumber.replace(/\s/g, ''));
+      return /^\d{12}$/.test(normalized);
     } else if (idType === 'Passport') {
-      return /^[A-Za-z0-9]{6,15}$/.test(idNumber.replace(/\s/g, ''));
+      return /^[A-Za-z0-9]{6,15}$/.test(normalized);
     }
     return true;
+  }
+
+  hasDuplicateIdentityDetails(): boolean {
+    const seen = new Set<string>();
+    for (let p of this.passengers) {
+      if (!p.idNumber) continue;
+      const normalized = p.idNumber.replace(/\s/g, '');
+      const key = `${p.idType}:${normalized}`;
+      if (seen.has(key)) {
+        return true;
+      }
+      seen.add(key);
+    }
+    return false;
+  }
+
+  hasDuplicatePassengerEntries(): boolean {
+    const seen = new Set<string>();
+    for (let p of this.passengers) {
+      const fingerprint = `${p.firstName?.trim().toUpperCase()}|${p.lastName?.trim().toUpperCase()}|${p.dob}|${p.gender}|${p.idType}|${p.idNumber?.replace(/\s/g, '')}`;
+      if (seen.has(fingerprint)) {
+        return true;
+      }
+      seen.add(fingerprint);
+    }
+    return false;
   }
 
   isPrimaryAdult(): boolean {
@@ -121,42 +194,53 @@ export class Passengers implements OnInit {
         break;
       }
       if (!this.isValidName(p.firstName) || !this.isValidName(p.lastName)) {
-        this.errorMessage = "Names must contain only letters and spaces.";
+        this.modalService.error('Name format invalid', 'Names may only include letters and spaces. Please correct the passenger name fields.');
         return;
       }
       if (!this.isDobValid(p.dob)) {
-        this.errorMessage = "Date of Birth cannot be in the future.";
+        this.modalService.error('Invalid date of birth', `Date of Birth must be correct, and passenger age must be between 0 and ${this.maxAllowedAge} years.`);
         return;
       }
       if (!this.isValidId(p.idType, p.idNumber)) {
         if (p.idType === 'Aadhaar Card') {
-          this.errorMessage = "Invalid Aadhaar number.";
+          this.modalService.error('Invalid Aadhaar number', 'Aadhaar must be exactly 12 digits. Only numbers are allowed.');
         } else if (p.idType === 'Passport') {
-          this.errorMessage = "Invalid Passport number.";
+          this.modalService.error('Invalid passport number', 'Passport number must be 6 to 15 alphanumeric characters.');
         } else {
-          this.errorMessage = `Invalid ${p.idType} number.`;
+          this.modalService.error('Invalid ID number', `Invalid ${p.idType} number.`);
         }
         return;
       }
     }
 
     if (!valid) {
-      this.errorMessage = "Please fill in all required passenger details.";
+      this.modalService.error('Incomplete information', 'Please fill in all required passenger details before continuing.');
+      return;
+    }
+
+    if (this.hasDuplicatePassengerEntries()) {
+      this.modalService.error('Duplicate passenger details', 'Duplicate passenger details were detected. Each passenger must have unique information. Please correct the duplicate entries.');
+      return;
+    }
+
+    if (this.hasDuplicateIdentityDetails()) {
+      this.modalService.error('Duplicate ID details', 'Duplicate Aadhaar or Passport details were detected. Each passenger must have a unique government ID.');
       return;
     }
 
     if (!this.isPrimaryAdult()) {
-      this.errorMessage = "Primary passenger must be at least 18 years old.";
+      this.modalService.error('Primary passenger invalid', 'Primary passenger must be at least 18 years old.');
       return;
     }
 
     if (!this.isValidMobile() || !this.isValidEmail()) {
-      this.errorMessage = "Please provide valid contact details.";
+      this.modalService.error('Contact details invalid', 'Please provide a valid 10-digit mobile number and a valid email address.');
       return;
     }
 
-    // Save to state
-    this.bookingState.passengers = this.passengers;
-    this.router.navigate(['/booking/payment']);
+    this.modalService.success('Passenger details saved', 'Passenger information has been validated successfully. Tap OK to continue to payment.', () => {
+      this.bookingState.passengers = this.passengers;
+      this.router.navigate(['/booking/payment']);
+    });
   }
 }

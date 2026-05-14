@@ -26,7 +26,13 @@ public class FlightSearchService {
     }
 
     public ApiResponse<List<FlightSearchResponse>> searchFlights(String origin, String destination, LocalDate travelDate) {
-        List<FlightSchedule> schedules = scheduleRepo.findByFlightOriginAndFlightDestinationAndTravelDate(origin, destination, travelDate);
+        String normalizedOrigin = origin == null ? "" : origin.trim();
+        String normalizedDestination = destination == null ? "" : destination.trim();
+
+        List<FlightSchedule> schedules = scheduleRepo.findByFlightOriginIgnoreCaseAndFlightDestinationIgnoreCaseAndTravelDate(
+                normalizedOrigin,
+                normalizedDestination,
+                travelDate);
 
         List<FlightSearchResponse> responseList = schedules.stream().map(schedule -> {
             FlightSearchResponse response = new FlightSearchResponse();

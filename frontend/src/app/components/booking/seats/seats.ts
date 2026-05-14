@@ -19,6 +19,10 @@ export class Seats implements OnInit {
   cols: string[] = ['A', 'B', 'C', 'aisle', 'D', 'E', 'F'];
   
   occupiedSeats: string[] = [];
+  popupMessage = '';
+  popupType: 'info' | 'warning' | 'error' = 'info';
+  popupVisible = false;
+  private popupTimeout: any;
 
   constructor(
     private bookingState: BookingStateService,
@@ -43,7 +47,7 @@ export class Seats implements OnInit {
     
     if (catName.includes('business')) { 
       startRow = 1; endRow = 5; totalCapacity = 30; 
-    } else if (catName.includes('premium')) { 
+    } else if (catName.includes('economy_plus') || catName.includes('plus')) { 
       startRow = 6; endRow = 10; totalCapacity = 30; 
     }
     
@@ -78,11 +82,11 @@ export class Seats implements OnInit {
   
   isSeatAllowed(row: number): boolean {
     const seatType = this.getSeatType(row);
-    const catName = this.category.categoryName;
+    const catName = this.category.categoryName.toLowerCase();
     
     // Logic matching DB categories to seat map rows
-    if (catName.toLowerCase().includes('business')) return seatType === 'Business';
-    if (catName.toLowerCase().includes('premium')) return seatType === 'Premium Economy';
+    if (catName.includes('business')) return seatType === 'Business';
+    if (catName.includes('economy_plus') || catName.includes('plus')) return seatType === 'Premium Economy';
     return seatType === 'Economy';
   }
 
@@ -94,6 +98,16 @@ export class Seats implements OnInit {
     return this.selectedSeats.includes(seatId);
   }
 
+  private showPopup(message: string, type: 'info' | 'warning' | 'error' = 'info') {
+    this.popupMessage = message;
+    this.popupType = type;
+    this.popupVisible = true;
+    clearTimeout(this.popupTimeout);
+    this.popupTimeout = setTimeout(() => {
+      this.popupVisible = false;
+    }, 4500);
+  }
+
   toggleSeat(row: number, col: string) {
     if (col === 'aisle') return;
     
@@ -101,7 +115,7 @@ export class Seats implements OnInit {
     if (this.isOccupied(seatId)) return;
     
     if (!this.isSeatAllowed(row)) {
-      alert(`You selected a ${this.category.categoryName} fare. Please select seats in the ${this.category.categoryName} section.`);
+      this.showPopup(`You selected a ${this.category.categoryName} fare. Please select seats in the ${this.category.categoryName} section.`, 'warning');
       return;
     }
 
@@ -109,7 +123,7 @@ export class Seats implements OnInit {
       this.selectedSeats = this.selectedSeats.filter(s => s !== seatId);
     } else {
       if (this.selectedSeats.length >= 8) {
-        alert('You can only select a maximum of 8 seats per booking.');
+        this.showPopup('You can only select a maximum of 8 seats per booking.', 'warning');
         return;
       }
       this.selectedSeats.push(seatId);
@@ -118,7 +132,7 @@ export class Seats implements OnInit {
 
   confirmSelection() {
     if (this.selectedSeats.length === 0) {
-      alert('Please select at least 1 seat to continue.');
+      this.showPopup('Please select at least 1 seat to continue.', 'error');
       return;
     }
     

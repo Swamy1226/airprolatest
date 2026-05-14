@@ -7,7 +7,8 @@ export const adminGuard = () => {
   
   if (sessionStr) {
     const session = JSON.parse(sessionStr);
-    if (session.role === 'ADMIN') {
+    // Support both ADMIN and ROLE_ADMIN formats
+    if (session.role === 'ADMIN' || session.role === 'ROLE_ADMIN') {
       return true;
     }
   }

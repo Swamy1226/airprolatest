@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FlightService } from '../../services/flight';
@@ -32,6 +32,8 @@ export class Home implements OnInit {
     { code: 'IDR', name: 'Indore' },
     { code: 'JAI', name: 'Jaipur' }
   ];
+
+  @ViewChild('resultsSection', { static: false }) resultsSection?: ElementRef<HTMLElement>;
 
   searchResults: any[] = [];
   isSearching = false;
@@ -86,6 +88,10 @@ export class Home implements OnInit {
           this.searchResults = res.data;
           if (this.searchResults.length === 0) {
             this.searchError = "No flights found for this route and date.";
+          } else {
+            setTimeout(() => {
+              this.scrollToResults();
+            }, 100);
           }
         }
       },
@@ -94,6 +100,12 @@ export class Home implements OnInit {
         this.searchError = err.error?.message || "Failed to search flights. Please check your connection.";
       }
     });
+  }
+
+  private scrollToResults() {
+    if (this.resultsSection?.nativeElement) {
+      this.resultsSection.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   selectFlight(flight: any, seatCategory: any) {

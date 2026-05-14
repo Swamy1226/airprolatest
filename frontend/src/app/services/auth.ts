@@ -6,7 +6,7 @@ import { BehaviorSubject, Observable, Subject, tap } from 'rxjs';
   providedIn: 'root'
 })
 export class AuthService {
-  private apiUrl = 'http://localhost:8080/auth';
+  private apiUrl = 'http://localhost:8081/auth';
   private currentUserSubject = new BehaviorSubject<any>(null);
   public currentUser$ = this.currentUserSubject.asObservable();
   public showLoginPrompt = new Subject<void>();
@@ -38,8 +38,24 @@ export class AuthService {
   }
 
   logout() {
+    // Clear JWT token
     localStorage.removeItem('jwt_token');
     localStorage.removeItem('airpro_session');
+    
+    // Clear all localStorage
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith('airpro') || key.startsWith('booked') || key.startsWith('booking'))) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach(k => localStorage.removeItem(k));
+    
+    // Clear sessionStorage
+    sessionStorage.clear();
+    
+    // Reset user state
     this.currentUserSubject.next(null);
   }
 

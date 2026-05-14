@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth';
+import { ModalService } from '../../services/modal.service';
 
 @Component({
   selector: 'app-auth',
@@ -22,7 +23,11 @@ export class Auth {
   
   errorMsg = '';
 
-  constructor(private authService: AuthService, private router: Router) {}
+  constructor(
+    private authService: AuthService,
+    private router: Router,
+    private modalService: ModalService
+  ) {}
 
   onClose() {
     this.closeModal.emit();
@@ -44,21 +49,23 @@ export class Auth {
         if (res.status !== 200) {
           this.errorMsg = res.message || 'Login failed';
         } else {
-          // Check role validation
-          this.authService.currentUser$.subscribe(user => {
-            if (user) {
-              if ((this.activeRole === 'admin' && user.role !== 'ADMIN') ||
-                  (this.activeRole === 'customer' && user.role !== 'USER')) {
-                this.errorMsg = "Invalid role selection for this account.";
-                this.authService.logout();
-              } else {
+          const user = this.authService.currentUserValue;
+          if (user) {
+            if ((this.activeRole === 'admin' && user.role !== 'ADMIN') ||
+                (this.activeRole === 'customer' && user.role !== 'USER')) {
+              this.errorMsg = "Invalid role selection for this account.";
+              this.authService.logout();
+            } else {
+              this.modalService.success('Login Successful', 'You are now logged in.', () => {
                 this.closeModal.emit();
                 if (user.role === 'ADMIN') {
                   this.router.navigate(['/admin/dashboard']);
                 }
-              }
+              });
             }
-          });
+          } else {
+            this.errorMsg = 'Login failed. Please try again.';
+          }
         }
       },
       error: (err) => {
@@ -110,7 +117,9 @@ export class Auth {
     }).subscribe({
       next: (res) => {
         if (res.status === 200) {
-          this.setTab('login');
+          this.modalService.success('Registration Successful', 'Your account has been created. You can now log in.', () => {
+            this.setTab('login');
+          });
         } else {
           this.errorMsg = res.message || 'Registration failed';
         }

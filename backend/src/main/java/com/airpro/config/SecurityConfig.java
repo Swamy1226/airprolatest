@@ -1,4 +1,4 @@
-package com.airpro.config;
+	package com.airpro.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
